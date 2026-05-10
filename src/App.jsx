@@ -3,6 +3,7 @@ import ContentEditor from './ContentEditor.jsx';
 
 const tabs = [
   { id: 'compose', label: 'Tulis & kirim' },
+  { id: 'variation', label: 'Variasi & AI' },
   { id: 'sites', label: 'Site & kredensial' },
   { id: 'logs', label: 'Laporan / log' },
 ];
@@ -33,6 +34,20 @@ export default function App() {
   const [imageUrl, setImageUrl] = useState('');
   const [imageMetaKey, setImageMetaKey] = useState('featured_image_url');
   const [postStatus, setPostStatus] = useState('draft');
+  const [useSpintax, setUseSpintax] = useState(true);
+  const [llmProvider, setLlmProvider] = useState('none');
+  const [publishOpenaiModel, setPublishOpenaiModel] = useState('');
+  const [publishGeminiModel, setPublishGeminiModel] = useState('');
+
+  const [llmSettings, setLlmSettings] = useState(null);
+  const [llmForm, setLlmForm] = useState({
+    openaiKey: '',
+    geminiKey: '',
+    openaiModel: 'gpt-4o-mini',
+    geminiModel: 'gemini-2.0-flash',
+  });
+  const [clearOpenaiKey, setClearOpenaiKey] = useState(false);
+  const [clearGeminiKey, setClearGeminiKey] = useState(false);
 
   const [newSite, setNewSite] = useState({
     name: '',
@@ -55,9 +70,23 @@ export default function App() {
     loadSites().catch(() => setMessage({ type: 'err', text: 'Tidak bisa hubungi API. Jalankan npm run dev.' }));
   }, [loadSites]);
 
+  const loadLlmSettings = useCallback(async () => {
+    const data = await api('/api/llm-settings');
+    setLlmSettings(data);
+    setLlmForm((p) => ({
+      ...p,
+      openaiModel: data.openaiModel || p.openaiModel,
+      geminiModel: data.geminiModel || p.geminiModel,
+    }));
+  }, []);
+
   useEffect(() => {
     if (tab === 'logs') loadLogs().catch(() => {});
   }, [tab, loadLogs]);
+
+  useEffect(() => {
+    if (tab === 'variation') loadLlmSettings().catch(() => {});
+  }, [tab, loadLlmSettings]);
 
   const toggleSite = (id) => {
     setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
@@ -118,6 +147,10 @@ export default function App() {
           imageUrl,
           imageMetaKey,
           status: postStatus,
+          useSpintax,
+          llmProvider,
+          openaiModel: publishOpenaiModel.trim() || undefined,
+          geminiModel: publishGeminiModel.trim() || undefined,
         }),
       });
       const failed = data.results.filter((r) => !r.ok);
@@ -143,7 +176,7 @@ export default function App() {
       <aside className="w-56 shrink-0 border-r border-surface-border bg-surface-raised flex flex-col">
         <div className="p-5 border-b border-surface-border">
           <h1 className="font-display font-semibold text-lg text-white tracking-tight">WP Multi Post</h1>
-          <p className="text-xs text-slate-500 mt-1">App Password · REST</p>
+          <p className="text-xs text-slate-500 mt-1">Repost · spintax · AI</p>
         </div>
         <nav className="p-3 flex flex-col gap-1">
           {tabs.map((t) => (
@@ -187,7 +220,8 @@ export default function App() {
               <header>
                 <h2 className="font-display text-2xl font-semibold text-white">Tulis & kirim</h2>
                 <p className="text-slate-500 text-sm mt-1">
-                  Pilih site, tulis di editor, lalu kirim. URL gambar tetap lewat custom field di bawah.
+                  Satu template → tiap site bisa beda judul/konten pakai spintax{' '}
+                  <code className="text-slate-600">{'{A|B}'}</code> dan opsional paraphrase AI.
                 </p>
               </header>
 
@@ -225,16 +259,72 @@ export default function App() {
               </div>
 
               <form onSubmit={handlePublish} className="space-y-6">
+                <div className="rounded-2xl border border-surface-border bg-surface-raised p-5 space-y-4">
+                  <p className="text-sm font-medium text-slate-300">Variasi per site</p>
+                  <label className="flex items-start gap-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={useSpintax}
+                      onChange={(e) => setUseSpintax(e.target.checked)}
+                      className="mt-1 rounded border-surface-border bg-surface text-accent"
+                    />
+                    <span className="text-sm text-slate-400">
+                      <span className="text-slate-200">Spintax</span> — acak isi{' '}
+                      <code className="text-slate-500">{'{opsi1|opsi2|opsi3}'}</code> di judul, konten HTML, excerpt &
+                      meta desk (tiap site dapat kombinasi beda).
+                    </span>
+                  </label>
+                  <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                    <div>
+                      <label className="block text-xs text-slate-500 mb-1">Paraphrase dengan AI (setelah spintax)</label>
+                      <select
+                        value={llmProvider}
+                        onChange={(e) => setLlmProvider(e.target.value)}
+                        className="w-full rounded-lg bg-surface border border-surface-border px-3 py-2 text-sm text-white"
+                      >
+                        <option value="none">Tidak pakai AI</option>
+                        <option value="openai">OpenAI</option>
+                        <option value="gemini">Google Gemini</option>
+                      </select>
+                    </div>
+                    <div className="text-[11px] text-slate-600 leading-relaxed pt-6 sm:pt-0">
+                      {llmProvider === 'openai' && (
+                        <span>
+                          Butuh API key di tab <strong className="text-slate-400">Variasi & AI</strong>. Model override
+                          (opsional):
+                          <input
+                            value={publishOpenaiModel}
+                            onChange={(e) => setPublishOpenaiModel(e.target.value)}
+                            className="mt-1 w-full rounded bg-surface border border-surface-border px-2 py-1.5 text-xs text-slate-300"
+                            placeholder="gpt-4o-mini"
+                          />
+                        </span>
+                      )}
+                      {llmProvider === 'gemini' && (
+                        <span>
+                          Butuh API key Gemini. Model override (opsional):
+                          <input
+                            value={publishGeminiModel}
+                            onChange={(e) => setPublishGeminiModel(e.target.value)}
+                            className="mt-1 w-full rounded bg-surface border border-surface-border px-2 py-1.5 text-xs text-slate-300"
+                            placeholder="gemini-2.0-flash"
+                          />
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
                 <div className="rounded-2xl border border-surface-border bg-surface-raised p-6 space-y-5">
                   <div>
                     <label className="block text-xs font-medium text-slate-400 uppercase tracking-wide mb-2">
-                      Judul
+                      Judul template
                     </label>
                     <input
                       value={title}
                       onChange={(e) => setTitle(e.target.value)}
                       className="w-full rounded-xl bg-surface border border-surface-border px-4 py-3 text-sm text-white placeholder:text-slate-600 focus:border-accent focus:ring-1 focus:ring-accent outline-none"
-                      placeholder="Judul artikel"
+                      placeholder="{Terbaru|Viral|Update} — Judul utama kamu {2026|Hari ini}"
                       required
                     />
                   </div>
@@ -243,7 +333,8 @@ export default function App() {
                       Konten
                     </label>
                     <p className="text-[11px] text-slate-600 mb-2">
-                      Editor sederhana (tebal, list, link, heading). Output tetap HTML untuk WordPress.
+                      Boleh sisipkan spintax di teks (bukan di dalam nama tag HTML). Editor: tebal, list, link, heading →
+                      HTML untuk WordPress.
                     </p>
                     <ContentEditor
                       value={content}
@@ -334,6 +425,144 @@ export default function App() {
                 <code className="text-slate-500">show_in_rest =&gt; true</code> (snippet PHP atau plugin). Kalau
                 gagal 400, cek key atau pakai plugin ACF/Yoast dengan REST.
               </p>
+            </section>
+          )}
+
+          {tab === 'variation' && (
+            <section className="space-y-8">
+              <header>
+                <h2 className="font-display text-2xl font-semibold text-white">Variasi & AI</h2>
+                <p className="text-slate-500 text-sm mt-1">
+                  Spintax <code className="text-slate-600">{'{a|b|c}'}</code> diproses di server per site. API key
+                  disimpan di <code className="text-slate-600">data/llm-settings.json</code> (sama seperti site, jangan
+                  di-commit).
+                </p>
+              </header>
+
+              <div className="rounded-2xl border border-surface-border bg-surface-raised p-6 space-y-4 text-sm text-slate-400">
+                <h3 className="text-slate-200 font-medium text-sm">Cara spintax</h3>
+                <ul className="list-disc pl-5 space-y-2 text-sm leading-relaxed">
+                  <li>
+                    Satu grup: <code className="text-slate-500">{'{Breaking|Update|Eksklusif}'}</code> → dipilih satu
+                    secara acak.
+                  </li>
+                  <li>
+                    Bisa bersarang: <code className="text-slate-500">{'{Pagi|Siang} {ini|itu}'}</code> → dua undian
+                    terpisah.
+                  </li>
+                  <li>
+                    Di konten HTML, letakkan spintax di teks biasa, mis.{' '}
+                    <code className="text-slate-500">&lt;p&gt;{'{Menurut|Berdasarkan} sumber...'}&lt;/p&gt;</code>
+                  </li>
+                </ul>
+              </div>
+
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  setLoading(true);
+                  setMessage(null);
+                  try {
+                    await api('/api/llm-settings', {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        ...llmForm,
+                        clearOpenaiKey,
+                        clearGeminiKey,
+                      }),
+                    });
+                    setClearOpenaiKey(false);
+                    setClearGeminiKey(false);
+                    setLlmForm((p) => ({ ...p, openaiKey: '', geminiKey: '' }));
+                    await loadLlmSettings();
+                    setMessage({ type: 'ok', text: 'Pengaturan AI tersimpan.' });
+                  } catch (err) {
+                    setMessage({ type: 'err', text: err.message });
+                  } finally {
+                    setLoading(false);
+                  }
+                }}
+                className="rounded-2xl border border-surface-border bg-surface-raised p-6 space-y-5"
+              >
+                <h3 className="text-slate-200 font-medium">API keys</h3>
+                <p className="text-xs text-slate-600">
+                  Isi key baru hanya saat mau mengganti. Kosongkan field key dan simpan = key lama tetap. Centang hapus
+                  untuk menghapus key dari server.
+                </p>
+                <div className="grid sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs text-slate-500 mb-1">OpenAI API key</label>
+                    <input
+                      type="password"
+                      value={llmForm.openaiKey}
+                      onChange={(e) => setLlmForm((p) => ({ ...p, openaiKey: e.target.value }))}
+                      className="w-full rounded-xl bg-surface border border-surface-border px-4 py-3 text-sm text-white outline-none focus:border-accent"
+                      placeholder={llmSettings?.openaiConfigured ? '•••• terpasang — isi untuk ganti' : 'sk-...'}
+                      autoComplete="off"
+                    />
+                    <label className="flex items-center gap-2 mt-2 text-xs text-slate-500 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={clearOpenaiKey}
+                        onChange={(e) => setClearOpenaiKey(e.target.checked)}
+                      />
+                      Hapus key OpenAI dari server
+                    </label>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-500 mb-1">Google Gemini API key</label>
+                    <input
+                      type="password"
+                      value={llmForm.geminiKey}
+                      onChange={(e) => setLlmForm((p) => ({ ...p, geminiKey: e.target.value }))}
+                      className="w-full rounded-xl bg-surface border border-surface-border px-4 py-3 text-sm text-white outline-none focus:border-accent"
+                      placeholder={llmSettings?.geminiConfigured ? '•••• terpasang — isi untuk ganti' : 'AIza...'}
+                      autoComplete="off"
+                    />
+                    <label className="flex items-center gap-2 mt-2 text-xs text-slate-500 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={clearGeminiKey}
+                        onChange={(e) => setClearGeminiKey(e.target.checked)}
+                      />
+                      Hapus key Gemini dari server
+                    </label>
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-500 mb-1">Model OpenAI default</label>
+                    <input
+                      value={llmForm.openaiModel}
+                      onChange={(e) => setLlmForm((p) => ({ ...p, openaiModel: e.target.value }))}
+                      className="w-full rounded-xl bg-surface border border-surface-border px-4 py-3 text-sm text-white outline-none focus:border-accent"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-slate-500 mb-1">Model Gemini default</label>
+                    <input
+                      value={llmForm.geminiModel}
+                      onChange={(e) => setLlmForm((p) => ({ ...p, geminiModel: e.target.value }))}
+                      className="w-full rounded-xl bg-surface border border-surface-border px-4 py-3 text-sm text-white outline-none focus:border-accent"
+                    />
+                  </div>
+                </div>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="rounded-xl bg-accent hover:bg-sky-500 text-surface font-semibold px-6 py-2.5 text-sm disabled:opacity-40"
+                >
+                  Simpan pengaturan AI
+                </button>
+                {llmSettings && (
+                  <p className="text-xs text-slate-600">
+                    Status: OpenAI {llmSettings.openaiConfigured ? '✓' : '—'} · Gemini{' '}
+                    {llmSettings.geminiConfigured ? '✓' : '—'}
+                    <span className="block mt-1">
+                      Env <code className="text-slate-500">OPENAI_API_KEY</code> /{' '}
+                      <code className="text-slate-500">GEMINI_API_KEY</code> juga didukung (override file).
+                    </span>
+                  </p>
+                )}
+              </form>
             </section>
           )}
 
