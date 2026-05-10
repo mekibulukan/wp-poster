@@ -1,0 +1,85 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: #334155 #161c24;
+  }
+}
+
+/* React Quill — dark theme to match dashboard */
+.content-editor .ql-toolbar.ql-snow {
+  background: #161c24;
+  border: none !important;
+  border-bottom: 1px solid #243040 !important;
+  border-radius: 0;
+  padding: 10px 12px;
+}
+
+.content-editor .ql-toolbar.ql-snow .ql-picker-label,
+.content-editor .ql-toolbar.ql-snow .ql-picker-item {
+  color: #cbd5e1;
+}
+
+.content-editor .ql-toolbar.ql-snow .ql-stroke {
+  stroke: #94a3b8;
+}
+
+.content-editor .ql-toolbar.ql-snow .ql-fill {
+  fill: #94a3b8;
+}
+
+.content-editor .ql-toolbar.ql-snow button:hover .ql-stroke,
+.content-editor .ql-toolbar.ql-snow .ql-picker-label:hover .ql-stroke {
+  stroke: #3d8bfd;
+}
+
+.content-editor .ql-toolbar.ql-snow button:hover .ql-fill {
+  fill: #3d8bfd;
+}
+
+.content-editor .ql-container.ql-snow {
+  border: none !important;
+  font-family: 'DM Sans', system-ui, sans-serif;
+  font-size: 14px;
+}
+
+.content-editor .ql-editor {
+  min-height: 260px;
+  max-height: 480px;
+  overflow-y: auto;
+  background: #0f1419;
+  color: #e2e8f0;
+  line-height: 1.65;
+}
+
+.content-editor .ql-editor.ql-blank::before {
+  color: #64748b;
+  font-style: normal;
+  left: 18px;
+  right: 18px;
+}
+
+.content-editor .ql-editor a {
+  color: #3d8bfd;
+}
+
+.content-editor .ql-snow .ql-tooltip {
+  background: #161c24;
+  border-color: #243040;
+  color: #e2e8f0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.content-editor .ql-snow .ql-tooltip input[type='text'] {
+  background: #0f1419;
+  border-color: #243040;
+  color: #e2e8f0;
+}
